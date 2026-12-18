@@ -99,6 +99,13 @@ CLEAR_MESSAGES_SCAN_LIMIT = int(os.environ.get("CLEAR_MESSAGES_SCAN_LIMIT", 100)
 # the other accounts to any missing public/joinable groups automatically.
 # ─────────────────────────────────────────────────────────────────────
 AUTO_JOIN_CROSS_ACCOUNT_GROUPS = os.environ.get("AUTO_JOIN_CROSS_ACCOUNT_GROUPS", "true").strip().lower() in ("1", "true", "yes", "on")
+NEW_GROUP_MEMBERSHIP_CHECK_SECONDS = int(
+    os.environ.get(
+        "NEW_GROUP_MEMBERSHIP_CHECK_SECONDS",
+        os.environ.get("CROSS_ACCOUNT_SYNC_INTERVAL_SECONDS", 1800),
+    )
+)
+NEW_GROUP_MEMBERSHIP_CHECK_SECONDS = max(60, NEW_GROUP_MEMBERSHIP_CHECK_SECONDS)
 
 
 
@@ -1013,18 +1020,47 @@ def sync_and_join_cross_account_groups(workers):
     print("=" * 65 + "\n")
 
 
+def check_new_group_membership(workers):
+    """Check every account for newly discovered and missing group memberships."""
+    STATUS["membership_check"] = STATUS.get("membership_check", {})
+    check_started = time.time()
+    STATUS["membership_check"].update({
+        "state": "checking",
+        "last_check_started": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(check_started)),
+        "interval_seconds": NEW_GROUP_MEMBERSHIP_CHECK_SECONDS,
+        "next_check": time.strftime(
+            "%Y-%m-%d %H:%M:%S UTC",
+            time.gmtime(check_started + NEW_GROUP_MEMBERSHIP_CHECK_SECONDS),
+        ),
+    })
+
+    try:
+        sync_and_join_cross_account_groups(workers)
+        STATUS["membership_check"].update({
+            "state": "completed",
+            "last_check": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+            "last_error": "None",
+        })
+    except Exception as e:
+        STATUS["membership_check"].update({
+            "state": "error",
+            "last_check": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
+            "last_error": str(e),
+        })
+        raise
+
+
 def cross_account_sync_loop(workers):
-    """Periodically discover and join newly created or missing unique groups."""
+    """Check all accounts for new/missing group membership every 30 minutes."""
     if not AUTO_JOIN_CROSS_ACCOUNT_GROUPS:
         return
 
-    interval_seconds = int(os.environ.get("CROSS_ACCOUNT_SYNC_INTERVAL_SECONDS", 600))
-    interval_seconds = max(60, interval_seconds)
+    interval_seconds = NEW_GROUP_MEMBERSHIP_CHECK_SECONDS
 
     while True:
         time.sleep(interval_seconds)
         try:
-            sync_and_join_cross_account_groups(workers)
+            check_new_group_membership(workers)
         except Exception as e:
             print(f"[CROSS-ACCOUNT SYNC] Periodic synchronization failed: {e}")
 
@@ -1092,7 +1128,7 @@ def main(loop_mode=False):
 
     # Always synchronize and auto-join groups across all active accounts on startup
     if len(active_workers) > 1:
-        sync_and_join_cross_account_groups(active_workers)
+        check_new_group_membership(active_workers)
         sync_thread = threading.Thread(
             target=cross_account_sync_loop,
             args=(active_workers,),
