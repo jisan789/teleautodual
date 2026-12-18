@@ -1,0 +1,36 @@
+{
+  "telegram": {
+    "api_id": 27634392,
+    "api_hash": "c29325ca5de227dc611e54d355f76896"
+  },
+  "accounts": [
+    {
+      "id": "account_1",
+      "name": "Sagor",
+      "session": "1BVtsOIUBuw8v5blo86EbYHuZ889QjqmPjWBX2P6IHgvojh3v-IpwgylwHH8xWhsGzQnLvkOIWT0lyXRXtOeX5osJtbwZTFZbbhnRY27jscs-MNGKeID_OaN-0AmdnlDt567xNfYluHuk5tFdaX4XdxWvDyQ4GBI40NYWafv2KGVUkzRa3spdWqGIwpqX1o8oqoaEKn5d2y3CaGJclGx-jesTtvwC0ucn9AWNmTiJkwCuQW2JJgjfM8Qf-rhVoLJvokgZLvGwNs9PqYOEuU56vkQ5VegYIxzQNcKKhNG2MJr7VXlPL5Q_8crAeg5_PMxgwZgDcIwUTW4YGY5hLszVCtel15Jl7uA=",
+      "clear_previous_messages": true,
+      "clear_messages_scan_limit": 100,
+      "messages": [
+        "https://t.me/sondevstorebot?start=ref_6372563890"
+      ],
+      "message_limit_per_group": 2,
+      "interval_minutes": "3-5",
+      "rounds": 0,
+      "target_groups": "all"
+    },
+    {
+      "id": "account_2",
+      "name": "Rifat",
+      "session": "1BVtsOIUBuyTj8bA1erBzF76bs_HtKE5mOPr_BFuKlkKRsR3nPHOiClSUb1M2u0u9S_0koUMWIgdzOMJFxUDBgIamLGaEsKP2pJe5R6h8ZpXj79PoWR78w3tzkG_wk7QA8vtO1pYJ5nCefARfXz6Y_bHba3Yt0r_i3YNEvjV41QmwC9Tma9WpCoaD7ZfORmSiT0twGu9bz_gWjgbse-LqhTFuiFOmyk4W4dRGj8Dqo_lODkpQWaav6yIEDKntN1bxeqSN8exMHOjTvcwlF-9EdX3oVLSWsJAv-UyKFtzjgwLhg_08b_D6g_aOHLozMjlmIoPgT9RcLxuTSRJL_ImNkMHBdccWYN8=",
+      "clear_previous_messages": true,
+      "clear_messages_scan_limit": 100,
+      "messages": [
+        "https://t.me/sondevstorebot?start=ref_6372563890"
+      ],
+      "message_limit_per_group": 2,
+      "interval_minutes": "3-5",
+      "rounds": 0,
+      "target_groups": "all"
+    }
+  ]
+}
