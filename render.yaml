@@ -10,27 +10,4 @@ services:
         value: "1"
       - key: PYTHONIOENCODING
         value: "utf-8"
-      - key: CONFIG_URL
-        value: "https://cdn.jisanfx.top/teleauto/dualconfig.json"
-      # Account 1 Credentials (optional overrides if not in code)
-      # - key: TELEGRAM_API_ID_1
-      #   sync: false
-      # - key: TELEGRAM_API_HASH_1
-      #   sync: false
-      # - key: TELEGRAM_SESSION_1
-      #   sync: false
-      # Account 2 Credentials
-      # - key: TELEGRAM_API_ID_2
-      #   sync: false
-      # - key: TELEGRAM_API_HASH_2
-      #   sync: false
-      # - key: TELEGRAM_SESSION_2
-      #   sync: false
-      # Account 3 Credentials
-      # - key: TELEGRAM_API_ID_3
-      #   sync: false
-      # - key: TELEGRAM_API_HASH_3
-      #   sync: false
-      # - key: TELEGRAM_SESSION_3
-      #   sync: false
 

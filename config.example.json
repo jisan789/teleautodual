@@ -1,0 +1,22 @@
+{
+  "telegram": {
+    "api_id": 0,
+    "api_hash": "YOUR_API_HASH"
+  },
+  "accounts": [
+    {
+      "id": "account_1",
+      "name": "Account 1",
+      "session": "YOUR_STRING_SESSION",
+      "clear_previous_messages": true,
+      "clear_messages_scan_limit": 100,
+      "messages": [
+        "Your broadcast message"
+      ],
+      "message_limit_per_group": 2,
+      "interval_minutes": "3-5",
+      "rounds": 0,
+      "target_groups": "all"
+    }
+  ]
+}

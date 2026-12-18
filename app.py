@@ -185,7 +185,7 @@ def get_dashboard_html():
     badge_color, badge_text = get_badge_info(global_state)
 
     total_sent = STATUS.get("total_sent", 0)
-    config_url = STATUS.get("config_url", "")
+    config_source = STATUS.get("config_source", "config.json")
     accounts_dict = STATUS.get("accounts", {})
 
     active_accounts_count = sum(1 for a in accounts_dict.values() if a.get("state") in ("broadcasting", "running", "connecting", "starting", "cleaning"))
@@ -447,7 +447,7 @@ def get_dashboard_html():
 
     <div class="config-panel">
       <span style="color: var(--text-muted);">Config Source:</span>
-      <span><a href="{config_url}" target="_blank" style="color: #38bdf8; text-decoration: none;">{config_url}</a></span>
+      <span style="color: #38bdf8;">{config_source}</span>
     </div>
 
     <div class="footer">

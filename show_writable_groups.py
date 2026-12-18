@@ -4,7 +4,6 @@ import json
 import time
 import random
 import functools
-import urllib.request
 import re
 import threading
 import asyncio
@@ -48,34 +47,12 @@ from telethon.errors import (
 # Put your 2 accounts' API_ID, API_HASH, and SESSION ("Season key") here.
 # (Optional environment variable overrides are also supported).
 # ─────────────────────────────────────────────────────────────────────
-ACCOUNT_CREDENTIALS = {
-    "account_1": {
-        "name": "Account 1",
-        "api_id": int(os.environ.get("TELEGRAM_API_ID_1") or os.environ.get("TELEGRAM_API_ID") or 35126153),
-        "api_hash": os.environ.get("TELEGRAM_API_HASH_1") or os.environ.get("TELEGRAM_API_HASH") or "a95d613cee72019ccb984d8686c3e592",
-        "session": os.environ.get("TELEGRAM_SESSION_1") or os.environ.get("TELEGRAM_SEASON_1") or os.environ.get("TELEGRAM_SESSION") or "1BVtsOGwBuwLZqUsI-S3XhZKvg5ni0P_9C5pEKvbDrObmzLkpd_AgTREGKXlMdkdSNHsJyGbu_qRGYKUn0se7xXBUxKznV3VNKblWiEayxIcrn38yoks93sIXLsDIvIm_NE_nSX6acnRR0SE606evD8MpX2gJgKbMHncJD_6QqC77nbDC-HErAHpIuVOLfrBtW2VOeAPrxNU_YRETkHJJAZ-BXOJQu_2vBs2gzYw0AzKtu237G4tI0NdlwWdwtxPOwJYdmz50PCrtNMqQg1BfX29dqKghiO8rcmiCSZcOOMbp2r8KIrlBp21n7UVw96QXphvpB-7sVg4tbmx8EnJk-5mmrqr5Bxg=",
-    },
-    "account_2": {
-        "name": "Account 2",
-        "api_id": int(os.environ.get("TELEGRAM_API_ID_2") or 33591633),
-        "api_hash": os.environ.get("TELEGRAM_API_HASH_2") or "a4e0dc8c681a8c6afe6124140b163768",
-        "session": os.environ.get("TELEGRAM_SESSION_2") or os.environ.get("TELEGRAM_SEASON_2") or "1BVtsOGwBu3yGzPNv-fsFflxZZfVVJ51fASvfmQMW2NTxCNC5oLykiG9j_0h8bsEIKv1PfT3snFQ-h9QdvbjwGQkRjR-0V4mwGOepOEwU5f54RyvLUhIass2gU5rH98oeCv_Zg3JDYHR1sSI14onOqbLbCks3TIBgfsfReIC023RXvZxK6lUOtm-7ZjvKg4F8Gmphw21c4vM0IU6-aFyEgEy2CDBlGAOnESZI_qWWo5hQfrYZMJH0VUGXUFVvTjr-b0B8GjQ5L6qX1lhk2ZufQEAPWdlzoMegy026V5gEheXgsmPmpiUh6rUowDJoJhedwYR8TDZe5aO6X46fUE1ru5uvUSP37ls=",
-    },
-    "account_3": {
-        "name": "Account 3",
-        "api_id": int(os.environ.get("TELEGRAM_API_ID_3") or 32821627),
-        "api_hash": os.environ.get("TELEGRAM_API_HASH_3") or "45a260ea58881b721d909c74e40adcbd",
-        "session": os.environ.get("TELEGRAM_SESSION_3") or os.environ.get("TELEGRAM_SEASON_3") or "1BVtsOGwBuxMHWzkueTGRPH2xPTwlXvd75TWEcTdFPjJsvt4I2sPE8pEUASgULRIvDQpSzJHkTWNFy666oURDInCgTyiT-c26xbsVAiC0iww_btubS3cXnht8Sv7HJEGaYY-BsL6oPqP-Hj_CsYK4IWKla_SFar8Og4LODCcW72q1nycAH_A6HBk5PxzHfadwHH8N8VP4nRDVYoC75KX59USfLYokElGlWDXkQyhw7K9dG1cZYlKo4p7cjaMP1XzG44qRikWrRqmpyoA1WssVTv2umdRlxftLGsfa81Ijz_BtLu_CAolyswiHaAwwGKEwXQDxseSaCjSj8aRli107Ms_dnsFyMJA=",
-    },
-}
-
 # ─────────────────────────────────────────────────────────────────────
-# 2. Remote Configuration URL
-# Broadcast parameters (message, limit, interval, rounds, target groups)
-# are pulled from this URL.
+# 1. Internal Configuration
+# All Telegram credentials and broadcast settings are loaded from config.json.
 # ─────────────────────────────────────────────────────────────────────
-CONFIG_URL = os.environ.get("CONFIG_URL", "https://cdn.jisanfx.top/teleauto/dualconfig.json")
-CONFIG_REFRESH_SECONDS = 30 * 60  # Synchronize with remote URL every 30 minutes
+CONFIG_PATH = os.environ.get("CONFIG_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json"))
+CONFIG_REFRESH_SECONDS = 30 * 60
 
 # Shared telemetry dictionary accessible by HTTP server and dashboard
 STATUS = {
@@ -88,7 +65,7 @@ STATUS = {
     "last_error": None,
     "start_time": time.time(),
     "last_heartbeat": time.time(),
-    "config_url": CONFIG_URL,
+    "config_source": CONFIG_PATH,
     "interval": "unknown",
     "accounts": {},
 }
@@ -127,61 +104,30 @@ AUTO_JOIN_CROSS_ACCOUNT_GROUPS = os.environ.get("AUTO_JOIN_CROSS_ACCOUNT_GROUPS"
 
 
 # ─────────────────────────────────────────────────────────────────────
-# Remote Configuration Loader & Parser
+# Internal Configuration Loader & Parser
 # ─────────────────────────────────────────────────────────────────────
 
-def fetch_remote_config():
-    """Fetch configuration from remote CDN URL (or local file for testing)."""
-    if CONFIG_URL.startswith("file://") or os.path.isfile(CONFIG_URL):
-        try:
-            local_path = CONFIG_URL.replace("file://", "")
-            with open(local_path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception as e:
-            print(f"[!] Error reading local config {CONFIG_URL}: {e}")
-            return None
-
-    req = urllib.request.Request(
-        CONFIG_URL,
-        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-    )
+def fetch_internal_config():
+    """Load all credentials and broadcast settings from the internal JSON file."""
     try:
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.status == 200:
-                    raw_text = resp.read().decode("utf-8")
-                    return json.loads(raw_text)
-        except Exception:
-            # Resilient fallback if host environment lacks updated root CA certificates
-            import ssl
-            ctx = ssl._create_unverified_context()
-            with urllib.request.urlopen(req, timeout=15, context=ctx) as resp:
-                if resp.status == 200:
-                    raw_text = resp.read().decode("utf-8")
-                    return json.loads(raw_text)
+        with open(CONFIG_PATH, "r", encoding="utf-8") as config_file:
+            config = json.load(config_file)
+        if not isinstance(config, dict):
+            raise ValueError("Top-level JSON value must be an object")
+        return config
     except Exception as e:
-        print(f"[!] Network error fetching config from {CONFIG_URL}: {e}")
-    return None
+        print(f"[!] Error reading internal config {CONFIG_PATH}: {e}")
+        return None
 
 
 def parse_account_data(full_config, acc_key):
-    """
-    Pairs credentials from ACCOUNT_CREDENTIALS with broadcast settings
-    from the remote config JSON for account_1 or account_2.
-
-    Broadcast settings from JSON:
-      - message
-      - message_limit_per_group
-      - interval_minutes
-      - rounds
-      - target_groups
-    """
-    creds = ACCOUNT_CREDENTIALS.get(acc_key, {})
+    """Pair shared Telegram API credentials and one account session with internal campaign settings."""
+    telegram = full_config.get("telegram", {}) if isinstance(full_config, dict) else {}
     m_idx = re.search(r"\d+", acc_key)
     index = int(m_idx.group(0)) if m_idx else 1
-
-    # Find account-specific block in remote JSON
+    creds = {}
     acc_block = {}
+
     if isinstance(full_config, dict):
         candidates = [acc_key, f"acc_{index}", f"account_{index}", str(index)]
         for c in candidates:
@@ -192,6 +138,19 @@ def parse_account_data(full_config, acc_key):
                 if c in full_config["accounts"] and isinstance(full_config["accounts"][c], dict):
                     acc_block = full_config["accounts"][c]
                     break
+
+        if "accounts" in full_config and isinstance(full_config["accounts"], list):
+            for candidate in full_config["accounts"]:
+                if isinstance(candidate, dict) and candidate.get("id") == acc_key:
+                    acc_block = candidate
+                    break
+
+    creds = {
+        "name": acc_block.get("name") or f"Account {index}",
+        "api_id": telegram.get("api_id", 0),
+        "api_hash": telegram.get("api_hash", ""),
+        "session": acc_block.get("session", ""),
+    }
 
     # Message text or multiple candidate messages pool
     raw_messages = acc_block.get("messages") or (full_config.get("messages") if isinstance(full_config, dict) else None)
@@ -270,35 +229,34 @@ def parse_account_data(full_config, acc_key):
 
 
 def load_config(retry=False):
-    """Load configuration strictly from the remote URL."""
-    print(f"[*] Fetching configuration from: {CONFIG_URL} ...")
+    """Load configuration strictly from the internal config.json."""
+    print(f"[*] Loading internal configuration from: {CONFIG_PATH}")
     while True:
-        remote_cfg = fetch_remote_config()
+        internal_cfg = fetch_internal_config()
 
-        if remote_cfg and isinstance(remote_cfg, dict):
-            print("[+] Successfully loaded remote configuration from URL.")
-            SHARED_CONFIG["active"] = remote_cfg
+        if internal_cfg and isinstance(internal_cfg, dict):
+            print("[+] Successfully loaded internal configuration.")
+            SHARED_CONFIG["active"] = internal_cfg
             SHARED_CONFIG["last_sync"] = time.time()
-            return remote_cfg
+            return internal_cfg
 
         if not retry:
-            print(f"[!] Error: Could not reach or load configuration from {CONFIG_URL}.")
-            print("[!] No local config allowed. Exiting.")
+            print(f"[!] Error: Could not load configuration from {CONFIG_PATH}.")
             sys.exit(1)
 
-        print(f"[!] Warning: Remote config fetch failed. Retrying in 15 seconds...", flush=True)
+        print("[!] Warning: Internal config load failed. Retrying in 15 seconds...", flush=True)
         time.sleep(15)
 
 
 def get_current_config():
-    """Get active config, checking for remote updates every 30 minutes."""
+    """Refresh config.json every 30 minutes without any external network request."""
     now = time.time()
     if SHARED_CONFIG["active"] is None or (now - SHARED_CONFIG["last_sync"] >= CONFIG_REFRESH_SECONDS):
-        new_data = fetch_remote_config()
+        new_data = fetch_internal_config()
         if new_data and isinstance(new_data, dict):
             SHARED_CONFIG["active"] = new_data
             SHARED_CONFIG["last_sync"] = now
-            print("[*] [Remote Sync] Config checked and synchronized from CDN.")
+            print("[*] [Internal Sync] config.json reloaded.")
     return SHARED_CONFIG["active"]
 
 
@@ -456,8 +414,8 @@ class TelegramAccountWorker:
     """
     Dedicated worker for a main Telegram account.
     Maintains complete isolation:
-      - Credentials loaded directly from ACCOUNT_CREDENTIALS
-      - Broadcast campaign options loaded from remote config JSON
+      - Shared API credentials and per-account session loaded from config.json
+      - Broadcast campaign options loaded from config.json
       - Independent Telethon client and connection
       - Independent message ID history for per-group deletion limit
       - Independent schedule, slowmode, and flood timers
@@ -658,7 +616,7 @@ class TelegramAccountWorker:
     def run_broadcast(self, client, groups):
         """
         Smart independent scheduler for this account:
-        Uses broadcast campaign options from remote JSON.
+        Uses broadcast campaign options from the internal JSON file.
         """
         message = self.acc_data.get("message", "")
         self.messages_pool = self.acc_data.get("messages_pool") or [message]
@@ -704,14 +662,14 @@ class TelegramAccountWorker:
         while True:
             now = time.time()
 
-            # Refresh parameters if remote config was updated
+            # Refresh parameters if config.json was updated
             active_full_cfg = get_current_config()
             new_acc_data = parse_account_data(active_full_cfg, self.acc_key)
 
             # Check if this account's campaign parameters changed
             keys_to_check = ["messages_pool", "message", "message_limit_per_group", "interval_minutes", "rounds", "target_groups"]
             if any(new_acc_data.get(k) != self.acc_data.get(k) for k in keys_to_check):
-                self.log("[+] Detected update to this account's broadcast config in remote JSON!")
+                self.log("[+] Detected update to this account's internal broadcast config!")
                 self.acc_data = new_acc_data
                 self.messages_pool = self.acc_data.get("messages_pool") or [self.acc_data.get("message", "")]
                 self._message_deck = []
@@ -1060,16 +1018,23 @@ def main(loop_mode=False):
     """
     Main supervisor:
     Initializes and runs the configured Telegram accounts simultaneously.
-    Credentials: read from ACCOUNT_CREDENTIALS inside code.
-    Campaign settings: read from CONFIG_URL.
+    Credentials and campaign settings: read from config.json.
     """
     STATUS["state"] = "fetching_config"
     config = load_config(retry=loop_mode)
     SHARED_CONFIG["active"] = config
 
     active_workers = []
+    account_keys = []
+    accounts_config = config.get("accounts", [])
+    if isinstance(accounts_config, list):
+        for account in accounts_config:
+            if isinstance(account, dict) and account.get("id"):
+                account_keys.append(str(account["id"]))
+    if not account_keys:
+        account_keys = ["account_1", "account_2", "account_3"]
 
-    for acc_key in ACCOUNT_CREDENTIALS.keys():
+    for acc_key in account_keys:
         acc_data = parse_account_data(config, acc_key)
         acc_id = acc_data["id"]
         acc_name = acc_data["name"]
@@ -1078,7 +1043,7 @@ def main(loop_mode=False):
             worker = TelegramAccountWorker(acc_data)
             active_workers.append(worker)
         else:
-            print(f"[*] {acc_name}: Credentials missing in ACCOUNT_CREDENTIALS. Enter api_id, api_hash, and session inside show_writable_groups.py to activate.")
+            print(f"[*] {acc_name}: Credentials missing in config.json.")
             STATUS["accounts"][acc_id] = {
                 "id": acc_id,
                 "name": acc_name,
@@ -1088,7 +1053,7 @@ def main(loop_mode=False):
                 "target_groups": 0,
                 "total_sent": 0,
                 "last_sent_time": None,
-                "last_error": "Add api_id, api_hash, and session inside show_writable_groups.py",
+                "last_error": "Add api_id, api_hash, and session to config.json",
                 "interval": acc_data.get("interval_minutes", "3-5"),
                 "limit": acc_data.get("message_limit_per_group", 0),
                 "message_preview": (acc_data.get("message", "")[:50] + "...") if len(acc_data.get("message", "")) > 50 else acc_data.get("message", ""),
@@ -1098,7 +1063,7 @@ def main(loop_mode=False):
 
     if not active_workers:
         print("\n[!] Error: No active accounts configured.")
-        print("[!] Please set api_id, api_hash, and session inside show_writable_groups.py (ACCOUNT_CREDENTIALS).\n")
+        print("[!] Please set telegram api_id/api_hash and account sessions inside config.json.\n")
         STATUS["state"] = "unconfigured"
         if not loop_mode:
             sys.exit(1)
