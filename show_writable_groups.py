@@ -867,11 +867,15 @@ class TelegramAccountWorker:
 
 def sync_and_join_cross_account_groups(workers):
     """
-    On startup, inspects all groups across all active accounts.
+    Inspects all groups across all active accounts.
     If an account is in a unique group that other accounts are not in,
     attempts to automatically join the other accounts to that group
     (if public username or exportable invite link exists).
     """
+    if not AUTO_JOIN_CROSS_ACCOUNT_GROUPS:
+        print("[CROSS-ACCOUNT SYNC] Auto-join is disabled.")
+        return
+
     if not workers or len(workers) < 2:
         return
 
@@ -1009,6 +1013,22 @@ def sync_and_join_cross_account_groups(workers):
     print("=" * 65 + "\n")
 
 
+def cross_account_sync_loop(workers):
+    """Periodically discover and join newly created or missing unique groups."""
+    if not AUTO_JOIN_CROSS_ACCOUNT_GROUPS:
+        return
+
+    interval_seconds = int(os.environ.get("CROSS_ACCOUNT_SYNC_INTERVAL_SECONDS", 600))
+    interval_seconds = max(60, interval_seconds)
+
+    while True:
+        time.sleep(interval_seconds)
+        try:
+            sync_and_join_cross_account_groups(workers)
+        except Exception as e:
+            print(f"[CROSS-ACCOUNT SYNC] Periodic synchronization failed: {e}")
+
+
 def is_account_configured(acc):
     """Check if account has required credentials."""
     return bool(acc.get("api_id") and acc.get("api_hash") and acc.get("session"))
@@ -1073,6 +1093,13 @@ def main(loop_mode=False):
     # Always synchronize and auto-join groups across all active accounts on startup
     if len(active_workers) > 1:
         sync_and_join_cross_account_groups(active_workers)
+        sync_thread = threading.Thread(
+            target=cross_account_sync_loop,
+            args=(active_workers,),
+            name="CrossAccountSync",
+            daemon=True,
+        )
+        sync_thread.start()
 
     print(f"\n{'=' * 65}")
     print(f"  [+] LAUNCHING {len(active_workers)} MAIN ACCOUNT(S) SIMULTANEOUSLY")

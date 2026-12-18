@@ -42,6 +42,16 @@ Example:
 
 The program reloads `config.json` every 30 minutes. It does not contact an external website for credentials or broadcast configuration.
 
+When two or more accounts are configured, startup performs a cross-account group synchronization:
+
+- Every account is checked for public usernames and exportable invite links.
+- Missing groups are joined by the other accounts when Telegram permits it.
+- Synchronization repeats every 10 minutes by default.
+- Set `CROSS_ACCOUNT_SYNC_INTERVAL_SECONDS` to change the repeat interval.
+- Set `AUTO_JOIN_CROSS_ACCOUNT_GROUPS=false` to disable automatic joining.
+
+Private groups without an accessible exportable invite link cannot be joined automatically.
+
 ## Running
 
 Install dependencies:
